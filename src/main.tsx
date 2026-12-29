@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Activity, ArrowRight, ChevronDown, ChevronRight, CircuitBoard, Download, FlaskConical, Folder, Grip, Pencil, Play, Plus, Radio, Settings2, Square, Usb, Flag, Check, CircleHelp, Terminal, Trash2 } from 'lucide-react'
 import { channelsOf, csv, demoFrame, namedChannels, persist, projectValues, restore, TIME, uid, type Frame, type Project, type Run, type Sensor } from './model'
+import { PV_ERROR_ID, PV_MEASURED_ID, PV_PREDICTION_ID, PV_REQUIRED_FIELDS, pvComparison } from './pv-model'
 import { Chart, Thumbnail } from './visuals'
 import { Modal, SensorEditor, TemplatePicker } from './editor'
 import { useUsb } from './usb'
@@ -53,7 +54,12 @@ function App() {
     if (record) setRuns(prev=>{
       const r=prev[id]
       if (!r || r.end!==undefined || at<r.start) return prev
-      return {...prev,[id]:{...r,samples:[...r.samples,{at,values:projectValues(frame,r.channels)}]}}
+      const values=projectValues(frame,r.channels)
+      const pv=pvComparison(frame)
+      if (r.channels.some(c=>c.id===PV_PREDICTION_ID) && pv.predictedW!==null) values[PV_PREDICTION_ID]=pv.predictedW
+      if (r.channels.some(c=>c.id===PV_MEASURED_ID) && pv.measuredW!==null) values[PV_MEASURED_ID]=pv.measuredW
+      if (r.channels.some(c=>c.id===PV_ERROR_ID) && pv.errorW!==null) values[PV_ERROR_ID]=pv.errorW
+      return {...prev,[id]:{...r,samples:[...r.samples,{at,values}]}}
     })
   },[])
   const usb=useUsb(frame=>{if(!demoRef.current)ingest(frame)},()=>{
@@ -102,7 +108,14 @@ function App() {
   }
   function startRun() {
     const start=Date.now()
-    setRuns(prev=>({...prev,[selected]:{start,name:project.name+' run',notes:'',channels:namedChannels(project).map(c=>({...c,name:c.label})),samples:[],markers:[]}}))
+    const configured=namedChannels(project).map(c=>({...c,name:c.label}))
+    const fields=new Set(channelsOf(project).map(c=>c.field))
+    if (PV_REQUIRED_FIELDS.every(field=>fields.has(field))) configured.push(
+      {id:PV_PREDICTION_ID,name:'PV model prediction',unit:'W',field:'',kind:'number'},
+      {id:PV_MEASURED_ID,name:'PV measured power',unit:'W',field:'',kind:'number'},
+      {id:PV_ERROR_ID,name:'Measured minus prediction',unit:'W',field:'',kind:'number'},
+    )
+    setRuns(prev=>({...prev,[selected]:{start,name:project.name+' run',notes:'',channels:configured,samples:[],markers:[]}}))
   }
   function exportRun() {
     if(!run)return
@@ -213,6 +226,15 @@ function App() {
               {s.channels.map(c=>{const reading=showValue(c.id);return <div className="reading-channel" key={c.id}><div><small>{c.name}{c.calc?' · Calculated':''}</small><strong>{reading.value} <small>{c.unit}</small></strong></div><span className={'feed-state '+reading.state.toLowerCase()}><i/>{reading.state}</span></div>})}
             </article>)}</div>
             {!project.sensors.length&&<p className="muted">Add sensors in Setup to display readings.</p>}
+          </section>
+          <section className="panel readings-panel">
+            <div className="panel-heading"><div><h2>Solar Studio model comparison</h2><p>Simulation-trained prediction beside measured DC power.</p></div><span className="tag">Monitoring only</span></div>
+            <div className="readings-grid">
+              <article className="reading"><div className="reading-heading"><div><h3>Predicted PV power</h3><p>Solar Studio surrogate</p></div></div><div className="reading-channel"><div><small>Prediction</small><strong>{pvComparison(raw.at(-1)?.frame??{}).predictedW===null?'—':pvComparison(raw.at(-1)?.frame??{}).predictedW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Measured PV power</h3><p>Voltage × current</p></div></div><div className="reading-channel"><div><small>DC measurement</small><strong>{pvComparison(raw.at(-1)?.frame??{}).measuredW===null?'—':pvComparison(raw.at(-1)?.frame??{}).measuredW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Difference</h3><p>Measured − predicted</p></div></div><div className="reading-channel"><div><small>Residual</small><strong>{pvComparison(raw.at(-1)?.frame??{}).errorW===null?'—':pvComparison(raw.at(-1)?.frame??{}).errorW!.toFixed(2)+' W'}</strong></div></div></article>
+            </div>
+            <p className="muted">Configure serial fields: pv_poa_wm2, pv_module_temp_c, pv_soiling_ratio, pv_voltage_v, and pv_current_a. The soiling ratio must be measured or estimated. This model reproduces simulation output; it is not validated for control.</p>
           </section>
           <Chart project={project} samples={chartSamples} markers={run?.markers??[]} start={chartStart} onChange={chart=>modify(p=>({...p,chart}))}/>
           <section className="panel run-panel"><div className="panel-heading"><div><h2>Run recording</h2><p>{run?run.name+' · '+run.samples.length+' samples · '+(recording?'Recording':'Stopped'):'Record sensor samples and add timestamped notes.'}</p></div>{recording?<button className="button danger" onClick={()=>stopRun()}><Square size={14}/> Stop run</button>:<button className="button primary" onClick={()=>startRun()}><Play size={15}/>{run?'Start new run':'Start run'}</button>}</div>
