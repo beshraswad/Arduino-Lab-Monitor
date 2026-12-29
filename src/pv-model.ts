@@ -22,7 +22,7 @@ export function pvComparison(frame:Record<string, unknown>):PvComparison {
   const valid = (x:unknown):x is number => typeof x === 'number' && Number.isFinite(x)
   const missing = PV_REQUIRED_FIELDS.filter(field => !valid(frame[field]))
   let predictedW:number|null = null
-  if (valid(poa) && valid(temp) && valid(soiling) && poa >= 0 && soiling >= 0 && soiling <= 1) {
+  if (valid(poa) && valid(temp) && valid(soiling) && poa >= 0 && poa <= 1224 && temp >= 17.3 && temp <= 71.1 && soiling >= 0.909 && soiling <= 1) {
     const raw = [poa,temp,soiling]
     let prediction = intercept
     for (let i=0;i<powers.length;i++) {
