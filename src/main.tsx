@@ -231,9 +231,9 @@ function App() {
           <section className="panel readings-panel">
             <div className="panel-heading"><div><h2>Solar Studio model comparison</h2><p>Simulation-trained prediction beside measured DC power.</p></div><span className="tag">Monitoring only</span></div>
             <div className="readings-grid">
-              <article className="reading"><div className="reading-heading"><div><h3>Predicted PV power</h3><p>Solar Studio surrogate</p></div></div><div className="reading-channel"><div><small>Prediction</small><strong>{pvLive.predictedW===null?'—':pvComparison(raw.at(-1)?.frame??{}).predictedW!.toFixed(2)+' W'}</strong></div></div></article>
-              <article className="reading"><div className="reading-heading"><div><h3>Measured PV power</h3><p>Voltage × current</p></div></div><div className="reading-channel"><div><small>DC measurement</small><strong>{pvLive.measuredW===null?'—':pvComparison(raw.at(-1)?.frame??{}).measuredW!.toFixed(2)+' W'}</strong></div></div></article>
-              <article className="reading"><div className="reading-heading"><div><h3>Difference</h3><p>Measured − predicted</p></div></div><div className="reading-channel"><div><small>Residual</small><strong>{pvLive.errorW===null?'—':pvComparison(raw.at(-1)?.frame??{}).errorW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Predicted PV power</h3><p>Solar Studio surrogate</p></div></div><div className="reading-channel"><div><small>Prediction</small><strong>{pvLive.predictedW===null?'—':pvLive.predictedW.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Measured PV power</h3><p>Voltage × current</p></div></div><div className="reading-channel"><div><small>DC measurement</small><strong>{pvLive.measuredW===null?'—':pvLive.measuredW.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Difference</h3><p>Measured − predicted</p></div></div><div className="reading-channel"><div><small>Residual</small><strong>{pvLive.errorW===null?'—':pvLive.errorW.toFixed(2)+' W'}</strong></div></div></article>
             </div>
             <p className="muted">Configure serial fields: pv_poa_wm2, pv_module_temp_c, pv_soiling_ratio, pv_voltage_v, and pv_current_a. The soiling ratio must be measured or estimated. This model reproduces simulation output; it is not validated for control.</p>
           </section>
