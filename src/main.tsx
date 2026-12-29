@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Activity, ArrowRight, ChevronDown, ChevronRight, CircuitBoard, Download, FlaskConical, Folder, Grip, Pencil, Play, Plus, Radio, Settings2, Square, Usb, Flag, Check, CircleHelp, Terminal, Trash2 } from 'lucide-react'
-import { channelsOf, csv, demoFrame, namedChannels, persist, projectValues, restore, TIME, uid, type Frame, type Project, type Run, type Sensor } from './model'
+import { channelsOf, csv, demoFrame, namedChannels, persist, projectValues, restore, TIME, uid, type Channel, type Frame, type Project, type Run, type Sensor } from './model'
 import { PV_ERROR_ID, PV_MEASURED_ID, PV_PREDICTION_ID, PV_REQUIRED_FIELDS, pvComparison } from './pv-model'
 import { Chart, Thumbnail } from './visuals'
 import { Modal, SensorEditor, TemplatePicker } from './editor'
@@ -108,7 +108,7 @@ function App() {
   }
   function startRun() {
     const start=Date.now()
-    const configured=namedChannels(project).map(c=>({...c,name:c.label}))
+    const configured:Channel[]=namedChannels(project).map(c=>({...c,name:c.label}))
     const fields=new Set(channelsOf(project).map(c=>c.field))
     if (PV_REQUIRED_FIELDS.every(field=>fields.has(field))) configured.push(
       {id:PV_PREDICTION_ID,name:'PV model prediction',unit:'W',field:'',kind:'number'},
@@ -155,6 +155,7 @@ function App() {
   for(const sample of samples) for(const [id,value] of Object.entries(sample.values)) latest.set(id,{value,at:sample.at})
   const connected = !!demo || usb.status==='connected'
   const feedState = !connected?'Disconnected':!raw.length?'Waiting':now-raw[raw.length-1].at>STALE_MS?'Stale':'Live'
+  const pvLive=pvComparison(raw.at(-1)?.frame??{})
   const showValue=(id:string)=>{
     const reading=latest.get(id)
     if(!reading)return {value:'—',state:connected?'Waiting':'Disconnected'}
@@ -230,9 +231,9 @@ function App() {
           <section className="panel readings-panel">
             <div className="panel-heading"><div><h2>Solar Studio model comparison</h2><p>Simulation-trained prediction beside measured DC power.</p></div><span className="tag">Monitoring only</span></div>
             <div className="readings-grid">
-              <article className="reading"><div className="reading-heading"><div><h3>Predicted PV power</h3><p>Solar Studio surrogate</p></div></div><div className="reading-channel"><div><small>Prediction</small><strong>{pvComparison(raw.at(-1)?.frame??{}).predictedW===null?'—':pvComparison(raw.at(-1)?.frame??{}).predictedW!.toFixed(2)+' W'}</strong></div></div></article>
-              <article className="reading"><div className="reading-heading"><div><h3>Measured PV power</h3><p>Voltage × current</p></div></div><div className="reading-channel"><div><small>DC measurement</small><strong>{pvComparison(raw.at(-1)?.frame??{}).measuredW===null?'—':pvComparison(raw.at(-1)?.frame??{}).measuredW!.toFixed(2)+' W'}</strong></div></div></article>
-              <article className="reading"><div className="reading-heading"><div><h3>Difference</h3><p>Measured − predicted</p></div></div><div className="reading-channel"><div><small>Residual</small><strong>{pvComparison(raw.at(-1)?.frame??{}).errorW===null?'—':pvComparison(raw.at(-1)?.frame??{}).errorW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Predicted PV power</h3><p>Solar Studio surrogate</p></div></div><div className="reading-channel"><div><small>Prediction</small><strong>{pvLive.predictedW===null?'—':pvComparison(raw.at(-1)?.frame??{}).predictedW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Measured PV power</h3><p>Voltage × current</p></div></div><div className="reading-channel"><div><small>DC measurement</small><strong>{pvLive.measuredW===null?'—':pvComparison(raw.at(-1)?.frame??{}).measuredW!.toFixed(2)+' W'}</strong></div></div></article>
+              <article className="reading"><div className="reading-heading"><div><h3>Difference</h3><p>Measured − predicted</p></div></div><div className="reading-channel"><div><small>Residual</small><strong>{pvLive.errorW===null?'—':pvComparison(raw.at(-1)?.frame??{}).errorW!.toFixed(2)+' W'}</strong></div></div></article>
             </div>
             <p className="muted">Configure serial fields: pv_poa_wm2, pv_module_temp_c, pv_soiling_ratio, pv_voltage_v, and pv_current_a. The soiling ratio must be measured or estimated. This model reproduces simulation output; it is not validated for control.</p>
           </section>
